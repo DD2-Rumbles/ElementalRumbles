@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DD2 Elemental Rumble — Rotation &amp; Lane Planner</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <img id="featuredIcon" class="brand-icon" alt="" />
+        <div>
+          <h1 id="rotTitle">Elemental Rumble</h1>
+          <p id="rotSubtitle" class="subtitle">Loading schedule…</p>
+        </div>
+      </div>
+
+      <div class="actions">
+        <button id="btnCurrent" class="btn btn-ghost" title="Jump to the active rotation for today's UTC date">Current</button>
+        <button id="btnNext" class="btn btn-ghost" title="Jump to the next upcoming rotation">Next</button>
+        <button id="btnSchedule" class="btn btn-ghost" title="Browse &amp; filter all 500 rotations">Schedule</button>
+        <button id="btnExportSheet" class="btn btn-primary">Export 5-Map PNG</button>
+      </div>
+    </div>
+    <div id="accentBar" class="accent-bar"></div>
+  </header>
+
+  <main class="container">
+    <section class="controls">
+      <div class="ctrl-group">
+        <button id="btnPrev" class="btn btn-icon" aria-label="Previous rotation" title="Previous rotation (Left Arrow)">&#9664;</button>
+        <label class="ctrl-label">
+          <span>Rotation</span>
+          <select id="rotSelect"></select>
+        </label>
+        <button id="btnNextStep" class="btn btn-icon" aria-label="Next rotation" title="Next rotation (Right Arrow)">&#9654;</button>
+      </div>
+
+      <div class="ctrl-group">
+        <label class="ctrl-label">
+          <span>Jump to Date (UTC)</span>
+          <input id="datePicker" type="date" min="2024-11-20" max="2032-03-08" />
+        </label>
+      </div>
+
+      <div class="ctrl-group filter-bar">
+        <span class="filter-label">Highlight:</span>
+        <div id="elementFilters" class="element-pills"></div>
+      </div>
+    </section>
+
+    <section id="mapsGrid" class="maps-grid" aria-live="polite"></section>
+
+    <section class="legend-strip">
+      <div class="legend-block">
+        <span class="legend-title">Shapes</span>
+        <span class="legend-item"><span class="shape shape-circle"></span>Ground</span>
+        <span class="legend-item"><span class="shape shape-diamond"></span>Air</span>
+        <span class="legend-item"><span class="shape shape-square"></span>Sub / Boss</span>
+        <span class="legend-item"><img id="legendCoreIcon" class="legend-img" alt="Core" />Core</span>
+      </div>
+      <div class="legend-block">
+        <span class="legend-title">Tip</span>
+        <span class="legend-tip">Hover any lane badge for element weaknesses &amp; Elite mutator. Click an element above to highlight it across all 5 maps.</span>
+      </div>
+    </section>
+
+    <section class="ref-grid">
+      <div class="ref-card">
+        <h2>Elemental Lane Effects</h2>
+        <div class="table-wrap">
+          <table class="ref-table">
+            <thead>
+              <tr>
+                <th>Element</th>
+                <th>Takes 200% From</th>
+                <th>Immune To</th>
+                <th>Resists (25% / 50%)</th>
+                <th>Elite Mutator (25% of enemies)</th>
+              </tr>
+            </thead>
+            <tbody id="elementCheatBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="ref-card">
+        <h2>Difficulties (Easy / Normal / Hard)</h2>
+        <div class="table-wrap">
+          <table class="ref-table">
+            <thead>
+              <tr>
+                <th>Difficulty</th>
+                <th>Enemy Power</th>
+                <th>Chaos Equiv.</th>
+                <th>Loot Power</th>
+                <th>Essence</th>
+                <th>Scroll %</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Easy</strong></td>
+                <td>9,780 – 12,582</td>
+                <td>Chaos VII</td>
+                <td>4,657 – 6,291</td>
+                <td><strong>1</strong></td>
+                <td><strong>3%</strong></td>
+              </tr>
+              <tr>
+                <td><strong>Normal</strong></td>
+                <td>205,048 – 225,048</td>
+                <td>Above Chaos XI</td>
+                <td>11,233 – 12,760</td>
+                <td><strong>2</strong></td>
+                <td><strong>5%</strong></td>
+              </tr>
+              <tr>
+                <td><strong>Hard</strong></td>
+                <td>1,500,003 – 2,000,003</td>
+                <td>~8.6&times; Chaos XI</td>
+                <td>11,233 – 12,760</td>
+                <td><strong>5</strong></td>
+                <td><strong>8%</strong></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="note">Ground lane elements are identical across Easy, Normal, and Hard. Predicted from each map's <code>ElementalMapSeed</code> using the current 6-element Steam build (<code>27154603</code>).</p>
+      </div>
+    </section>
+  </main>
+
+  <!-- Schedule search modal -->
+  <div id="scheduleModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="scheduleModalTitle">
+    <div class="modal-backdrop" id="modalBackdrop"></div>
+    <div class="modal-panel">
+      <div class="modal-head">
+        <h2 id="scheduleModalTitle">All 500 Rotations (2024–2032)</h2>
+        <button id="btnCloseModal" class="btn btn-icon" aria-label="Close">&times;</button>
+      </div>
+      <div class="modal-filters">
+        <select id="schedElementFilter">
+          <option value="">All Featured Elements</option>
+          <option value="Earth">Earth</option>
+          <option value="Fire">Fire</option>
+          <option value="Water">Water</option>
+          <option value="Storm">Storm</option>
+          <option value="Poison">Poison</option>
+          <option value="Gold">Gold</option>
+        </select>
+        <input id="schedMapSearch" type="search" placeholder="Filter by map name (e.g. Ramparts Siege)…" />
+        <span id="schedCount" class="sched-count"></span>
+      </div>
+      <div class="modal-body">
+        <table class="ref-table sched-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Dates (UTC)</th>
+              <th>Days</th>
+              <th>Rewards</th>
+              <th>Maps</th>
+            </tr>
+          </thead>
+          <tbody id="schedTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Floating tooltip -->
+  <div id="tooltip" class="tooltip hidden" role="tooltip"></div>
+
+  <script src="data.js"></script>
+  <script>
+    // Lazy-load inline data-URI images ONLY when opened directly via file:// so canvas PNG export works without a server
+    (function () {
+      function boot() {
+        var s = document.createElement('script');
+        s.src = 'app.js';
+        document.body.appendChild(s);
+      }
+      if (window.location.protocol === 'file:') {
+        var inlineScript = document.createElement('script');
+        inlineScript.src = 'assets_inline.js';
+        inlineScript.onload = boot;
+        inlineScript.onerror = boot;
+        document.body.appendChild(inlineScript);
+      } else {
+        boot();
+      }
+    })();
+  </script>
+</body>
+</html>
